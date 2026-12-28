@@ -1,0 +1,36 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Download source
+        run: |
+          curl -L -o src.zip "https://muse.ai/files/1414855975052615/1057470974065295/g8uxpw2sqr664kjs46roqrq2/LiquidGlassDemo.zip"
+          unzip -q src.zip
+      - name: Select latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build unsigned app
+        working-directory: LiquidGlassDemo
+        run: |
+          xcodegen generate
+          xcodebuild -project LiquidGlassDemo.xcodeproj -scheme LiquidGlassDemo \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        working-directory: LiquidGlassDemo
+        run: |
+          APP=$(find build/Build/Products -name 'LiquidGlassDemo.app' -type d | head -1)
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -r ../LiquidGlassDemo.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiquidGlassDemo-ipa
+          path: LiquidGlassDemo.ipa
